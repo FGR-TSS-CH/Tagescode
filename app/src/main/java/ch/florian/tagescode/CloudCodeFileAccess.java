@@ -68,6 +68,17 @@ final class CloudCodeFileAccess {
         } catch(RuntimeException ignored) { }
     }
 
+    static String permissionDiagnostic(Context context) {
+        String value=preferences(context).getString(KEY_URI,null);
+        if(value==null)return "Keine Datei gewählt";
+        try {
+            Uri selected=Uri.parse(value);
+            for(android.content.UriPermission permission:context.getContentResolver().getPersistedUriPermissions())
+                if(selected.equals(permission.getUri()) && permission.isReadPermission())return "Dauerhafte Leseberechtigung vorhanden";
+            return "Keine dauerhafte Leseberechtigung gefunden";
+        } catch(RuntimeException ignored){return "Berechtigung nicht prüfbar";}
+    }
+
     static InputStream openCodeFile(Context context) throws IOException {
         String value = preferences(context).getString(KEY_URI, null);
         if (value == null) return null;

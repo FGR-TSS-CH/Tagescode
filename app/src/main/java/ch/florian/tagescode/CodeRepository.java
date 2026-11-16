@@ -70,16 +70,21 @@ final class CodeRepository {
         CloudCodeFileAccess.cacheDisplayName(context);
         synchronized (IMPORT_LOCK) {
             String failure = "Datei konnte nicht gelesen werden";
+            String phase = "Datei öffnen / Anbieter aktualisieren";
+            long started=System.currentTimeMillis();
             context.getSharedPreferences("code_import_status", 0).edit().putLong("last_attempt", System.currentTimeMillis()).apply();
             try {
                 Map<String, String> incoming;
                 try (InputStream input = CloudCodeFileAccess.openCodeFile(context)) {
                     if (input == null) throw new IOException("No source file selected");
+                    phase="Datei lesen und Codes auswerten";
                     incoming = CodeFileParser.read(input);
                 }
                 failure = "Import fehlgeschlagen";
+                phase="Dateiinhalt prüfen";
                 if (incoming.isEmpty()) throw new IOException("No valid codes");
                 if (incoming.keySet().stream().anyMatch(key -> !snapshot(context).containsKey(key))) importing.run();
+                phase="Codes lokal speichern";
                 int added = mergeAndSave(context, incoming);
                 context.getSharedPreferences("code_import_status", Context.MODE_PRIVATE)
                         .edit().putLong("last_success", System.currentTimeMillis())
@@ -87,7 +92,11 @@ final class CodeRepository {
                 return added;
             } catch (IOException | RuntimeException exception) {
                 context.getSharedPreferences("code_import_status", Context.MODE_PRIVATE)
-                        .edit().putBoolean("last_failed", true).putString("last_error", failure).apply();
+                        .edit().putBoolean("last_failed", true).putString("last_error", failure)
+                        .putLong("diagnostic_time",System.currentTimeMillis())
+                        .putString("diagnostic_detail",ImportDiagnostics.describe(phase,exception))
+                        .putString("diagnostic_permission",CloudCodeFileAccess.permissionDiagnostic(context))
+                        .putLong("diagnostic_duration",System.currentTimeMillis()-started).apply();
                 return -1;
             }
         }

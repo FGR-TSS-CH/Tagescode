@@ -74,7 +74,17 @@ final class BottomControls {
     private void showInfo(){LinearLayout p=panel();LinearLayout themes=new LinearLayout(activity);for(boolean dark:new boolean[]{false,true}){Button b=button(dark?"Dunkel":"Hell");boolean active=dark==dark();
             if(active){b.setBackground(rounded(0xFF005D9C,9,0));b.setTextColor(Color.WHITE);}
             b.setOnClickListener(v->{activity.getSharedPreferences("appearance",0).edit().putInt("mode",dark?32:16).apply();if(activeDialog!=null)activeDialog.dismiss();activity.recreate();});LinearLayout.LayoutParams tp=new LinearLayout.LayoutParams(0,dp(40),1);tp.setMargins(dp(3),0,dp(3),dp(14));themes.addView(b,tp);}p.addView(themes);
-        row(p,"App-Version",BuildConfig.VERSION_NAME+" (FGR)");row(p,"Builddatum",BuildConfig.BUILD_DATE);row(p,"Datenquelle",source());row(p,"Letzte Prüfung",stamp(activity.getSharedPreferences("code_import_status",0).getLong("last_attempt",0)));row(p,"Letzter Import",stamp(CodeRepository.lastNewCodesImport(activity)));row(p,"Neue Codes bei letzter Prüfung",String.valueOf(activity.getSharedPreferences("code_import_status",0).getInt("last_added",0)));row(p,"Gespeicherte Codes",String.valueOf(CodeRepository.codeCount(activity)));row(p,"Letzte Widget-Aktualisierung",stamp(activity.getSharedPreferences("code_import_status",0).getLong("widget_updated",0)));row(p,"Codes verfügbar bis",latestDate());row(p,"Letzte Garmin-Übertragung",stamp(activity.getSharedPreferences("garmin",0).getLong("last_background_transfer",0)));row(p,"Status",status.getText().toString());row(p,"Letzter Fehler",lastError());ScrollView scroll=new ScrollView(activity);scroll.addView(p);showDialog("Informationen",scroll);}
+        row(p,"App-Version",BuildConfig.VERSION_NAME+" (FGR)");row(p,"Builddatum",BuildConfig.BUILD_DATE);row(p,"Datenquelle",source());row(p,"Letzte Prüfung",stamp(activity.getSharedPreferences("code_import_status",0).getLong("last_attempt",0)));row(p,"Letzter Import",stamp(CodeRepository.lastNewCodesImport(activity)));row(p,"Neue Codes bei letzter Prüfung",String.valueOf(activity.getSharedPreferences("code_import_status",0).getInt("last_added",0)));row(p,"Gespeicherte Codes",String.valueOf(CodeRepository.codeCount(activity)));row(p,"Letzte Widget-Aktualisierung",stamp(activity.getSharedPreferences("code_import_status",0).getLong("widget_updated",0)));row(p,"Codes verfügbar bis",latestDate());row(p,"Letzte Garmin-Übertragung",stamp(activity.getSharedPreferences("garmin",0).getLong("last_background_transfer",0)));row(p,"Status",status.getText().toString());row(p,"Aktueller Fehler",lastError());
+        android.content.SharedPreferences diagnostics=activity.getSharedPreferences("code_import_status",0);
+        long errorTime=diagnostics.getLong("diagnostic_time",0);
+        if(errorTime>0){
+            row(p,"Letzter protokollierter Fehler",stamp(errorTime));
+            row(p,"Fehlerdiagnose",diagnostics.getString("diagnostic_detail",""));
+            row(p,"Dateizugriff beim Fehler",diagnostics.getString("diagnostic_permission",""));
+            row(p,"Dauer bis zum Fehler",String.valueOf(diagnostics.getLong("diagnostic_duration",0)/1000)+" s");
+            row(p,"Seitdem erfolgreich geprüft",CodeRepository.lastSuccessfulImport(activity)>errorTime?"Ja":"Nein");
+        }
+        ScrollView scroll=new ScrollView(activity);scroll.addView(p);showDialog("Informationen",scroll);}
     private void showFile(){
         LinearLayout p=panel();
         TextView intro=new TextView(activity);intro.setText("Wähle Tagescodes.txt aus deinem OneDrive. Der Zugriff wird dauerhaft gespeichert.");intro.setTextSize(14);p.addView(intro);
