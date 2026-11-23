@@ -84,6 +84,14 @@ final class BottomControls {
             row(p,"Dauer bis zum Fehler",String.valueOf(diagnostics.getLong("diagnostic_duration",0)/1000)+" s");
             row(p,"Seitdem erfolgreich geprüft",CodeRepository.lastSuccessfulImport(activity)>errorTime?"Ja":"Nein");
         }
+        Button export=button("Fehlerprotokoll speichern");
+        LinearLayout.LayoutParams ep=new LinearLayout.LayoutParams(-1,dp(48));ep.topMargin=dp(16);p.addView(export,ep);
+        export.setOnClickListener(v->{
+            android.content.Intent intent=new android.content.Intent(android.content.Intent.ACTION_CREATE_DOCUMENT)
+                .addCategory(android.content.Intent.CATEGORY_OPENABLE).setType("text/plain")
+                .putExtra(android.content.Intent.EXTRA_TITLE,"Tagescode-Fehlerprotokoll-"+java.time.LocalDate.now()+".txt");
+            activity.startActivityForResult(intent,DiagnosticLog.EXPORT_REQUEST);
+        });
         ScrollView scroll=new ScrollView(activity);scroll.addView(p);showDialog("Informationen",scroll);}
     private void showFile(){
         LinearLayout p=panel();

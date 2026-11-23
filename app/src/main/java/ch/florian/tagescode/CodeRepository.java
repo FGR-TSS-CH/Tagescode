@@ -72,6 +72,7 @@ final class CodeRepository {
             String failure = "Datei konnte nicht gelesen werden";
             String phase = "Datei öffnen / Anbieter aktualisieren";
             long started=System.currentTimeMillis();
+            DiagnosticLog.record(context,"Prüfung gestartet");
             context.getSharedPreferences("code_import_status", 0).edit().putLong("last_attempt", System.currentTimeMillis()).apply();
             try {
                 Map<String, String> incoming;
@@ -89,6 +90,7 @@ final class CodeRepository {
                 context.getSharedPreferences("code_import_status", Context.MODE_PRIVATE)
                         .edit().putLong("last_success", System.currentTimeMillis())
                         .putBoolean("last_failed", false).putString("last_error", "").putInt("last_added", added).apply();
+                DiagnosticLog.record(context,"Prüfung erfolgreich; neue Codes: "+added+"; Dauer: "+(System.currentTimeMillis()-started)+" ms");
                 return added;
             } catch (IOException | RuntimeException exception) {
                 context.getSharedPreferences("code_import_status", Context.MODE_PRIVATE)
@@ -97,6 +99,7 @@ final class CodeRepository {
                         .putString("diagnostic_detail",ImportDiagnostics.describe(phase,exception))
                         .putString("diagnostic_permission",CloudCodeFileAccess.permissionDiagnostic(context))
                         .putLong("diagnostic_duration",System.currentTimeMillis()-started).apply();
+                DiagnosticLog.record(context,ImportDiagnostics.describe(phase,exception)+"; "+CloudCodeFileAccess.permissionDiagnostic(context)+"; Dauer: "+(System.currentTimeMillis()-started)+" ms");
                 return -1;
             }
         }

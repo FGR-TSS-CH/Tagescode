@@ -45,6 +45,7 @@ final class CloudCodeFileAccess {
                             Uri.parse(oldUri), Intent.FLAG_GRANT_READ_URI_PERMISSION);
                 } catch (SecurityException ignored) { }
             }
+            DiagnosticLog.record(context,"TXT-Datei neu ausgewählt; dauerhafter Lesezugriff gespeichert");
             return true;
         } catch (SecurityException | IllegalArgumentException exception) {
             return false;

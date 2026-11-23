@@ -568,6 +568,23 @@ public class MainActivity extends Activity {
                 data
         );
 
+        if(requestCode==DiagnosticLog.EXPORT_REQUEST){
+            if(resultCode==RESULT_OK && data!=null && data.getData()!=null){
+                android.net.Uri destination=data.getData();
+                android.content.Context app=getApplicationContext();
+                new Thread(()->{
+                    boolean ok=false;
+                    try(java.io.OutputStream stream=app.getContentResolver().openOutputStream(destination,"wt")){
+                        if(stream==null)throw new java.io.IOException("No output stream");
+                        stream.write(DiagnosticLog.report(app).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                        stream.flush();ok=true;
+                    }catch(java.io.IOException|RuntimeException ignored){}
+                    final boolean saved=ok;
+                    mainHandler.post(()->Toast.makeText(app,saved?"Fehlerprotokoll gespeichert":"Fehlerprotokoll konnte nicht gespeichert werden",Toast.LENGTH_LONG).show());
+                },"diagnostic-export").start();
+            }
+            return;
+        }
         if (requestCode == CloudCodeFileAccess.REQUEST_CLOUD_CODE_FILE) {
             if (resultCode == RESULT_OK) {
                 if (CloudCodeFileAccess.saveFileAccess(this, data)) {
