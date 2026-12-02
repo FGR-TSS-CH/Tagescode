@@ -84,13 +84,27 @@ final class BottomControls {
             row(p,"Dauer bis zum Fehler",String.valueOf(diagnostics.getLong("diagnostic_duration",0)/1000)+" s");
             row(p,"Seitdem erfolgreich geprüft",CodeRepository.lastSuccessfulImport(activity)>errorTime?"Ja":"Nein");
         }
+        row(p, "Fehlerprotokoll automatisch speichern", DiagnosticExport.hasFolder(activity)
+                ? "DCIM / Videojet" : "Ordner noch nicht freigegeben");
+        Button folder = button("Ordner Videojet freigeben");
+        LinearLayout.LayoutParams folderParams = new LinearLayout.LayoutParams(-1, dp(48));
+        folderParams.topMargin = dp(16);
+        p.addView(folder, folderParams);
+        folder.setOnClickListener(v -> {
+            if (activeDialog != null) activeDialog.dismiss();
+            activity.startActivityForResult(DiagnosticExport.chooseFolder(), DiagnosticExport.FOLDER_REQUEST);
+        });
         Button export=button("Fehlerprotokoll speichern");
         LinearLayout.LayoutParams ep=new LinearLayout.LayoutParams(-1,dp(48));ep.topMargin=dp(16);p.addView(export,ep);
-        export.setOnClickListener(v->{
-            android.content.Intent intent=new android.content.Intent(android.content.Intent.ACTION_CREATE_DOCUMENT)
-                .addCategory(android.content.Intent.CATEGORY_OPENABLE).setType("text/plain")
-                .putExtra(android.content.Intent.EXTRA_TITLE,"Tagescode-Fehlerprotokoll-"+java.time.LocalDateTime.now().format(java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd_HH-mm-ss", java.util.Locale.ROOT))+".txt");
-            activity.startActivityForResult(intent,DiagnosticLog.EXPORT_REQUEST);
+        export.setOnClickListener(v -> {
+            if (DiagnosticExport.hasFolder(activity)) {
+                DiagnosticExport.saveToFolder(activity, saved -> activity.runOnUiThread(() -> {
+                    Toast.makeText(activity, saved ? "Fehlerprotokoll in DCIM / Videojet gespeichert"
+                            : "Speichern fehlgeschlagen. Ordner Videojet erneut freigeben.", Toast.LENGTH_LONG).show();
+                }));
+            } else {
+                activity.startActivityForResult(DiagnosticExport.chooseFile(), DiagnosticExport.FILE_REQUEST);
+            }
         });
         ScrollView scroll=new ScrollView(activity);scroll.addView(p);showDialog("Informationen",scroll);}
     private void showFile(){

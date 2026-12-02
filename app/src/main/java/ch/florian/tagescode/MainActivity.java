@@ -568,20 +568,23 @@ public class MainActivity extends Activity {
                 data
         );
 
-        if(requestCode==DiagnosticLog.EXPORT_REQUEST){
-            if(resultCode==RESULT_OK && data!=null && data.getData()!=null){
-                android.net.Uri destination=data.getData();
-                android.content.Context app=getApplicationContext();
-                new Thread(()->{
-                    boolean ok=false;
-                    try(java.io.OutputStream stream=app.getContentResolver().openOutputStream(destination,"wt")){
-                        if(stream==null)throw new java.io.IOException("No output stream");
-                        stream.write(DiagnosticLog.report(app).getBytes(java.nio.charset.StandardCharsets.UTF_8));
-                        stream.flush();ok=true;
-                    }catch(java.io.IOException|RuntimeException ignored){}
-                    final boolean saved=ok;
-                    mainHandler.post(()->Toast.makeText(app,saved?"Fehlerprotokoll gespeichert":"Fehlerprotokoll konnte nicht gespeichert werden",Toast.LENGTH_LONG).show());
-                },"diagnostic-export").start();
+        if (requestCode == DiagnosticExport.FOLDER_REQUEST) {
+            if (resultCode == RESULT_OK) {
+                if (DiagnosticExport.saveFolder(this, data)) {
+                    DiagnosticExport.saveToFolder(this, saved -> mainHandler.post(() ->
+                            Toast.makeText(this, saved ? "DCIM / Videojet eingerichtet. Fehlerprotokoll gespeichert."
+                                    : "Speichern fehlgeschlagen. Ordner Videojet erneut freigeben.", Toast.LENGTH_LONG).show()));
+                } else {
+                    Toast.makeText(this, "Bitte Interner Speicher / DCIM / Videojet auswählen.", Toast.LENGTH_LONG).show();
+                }
+            }
+            return;
+        }
+        if (requestCode == DiagnosticExport.FILE_REQUEST) {
+            if (resultCode == RESULT_OK && data != null && data.getData() != null) {
+                DiagnosticExport.saveToDocument(this, data.getData(), saved -> mainHandler.post(() ->
+                        Toast.makeText(this, saved ? "Fehlerprotokoll gespeichert"
+                                : "Fehlerprotokoll konnte nicht gespeichert werden", Toast.LENGTH_LONG).show()));
             }
             return;
         }

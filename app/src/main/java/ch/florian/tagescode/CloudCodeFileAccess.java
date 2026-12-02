@@ -84,7 +84,7 @@ final class CloudCodeFileAccess {
         } catch(RuntimeException ignored){return "Berechtigung nicht prüfbar";}
     }
 
-    static InputStream openCodeFile(Context context) throws IOException {
+    static OpenedCodeFile openCodeFile(Context context) throws IOException {
         String value = preferences(context).getString(KEY_URI, null);
         if (value == null) return null;
 
@@ -97,7 +97,7 @@ final class CloudCodeFileAccess {
             IOException unavailable;
             try {
                 InputStream input = resolver.openInputStream(uri);
-                if (input != null) return input;
+                if (input != null) return new OpenedCodeFile(input, attempt + 1);
                 unavailable = new ProviderStreamUnavailableException();
             } catch (FileNotFoundException exception) {
                 unavailable = exception;
@@ -141,4 +141,6 @@ final class CloudCodeFileAccess {
     }
 
     static final class ProviderStreamUnavailableException extends IOException { }
+
+    record OpenedCodeFile(InputStream stream, int attempts) { }
 }

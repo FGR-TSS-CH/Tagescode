@@ -5,7 +5,6 @@ import java.time.ZonedDateTime;
 
 /** Bounded, private history. Only caller-supplied safe diagnostic fields are recorded. */
 final class DiagnosticLog {
-    static final int EXPORT_REQUEST=2010;
     static synchronized void record(Context context,String event) {
         android.content.SharedPreferences p=context.getSharedPreferences("diagnostic_log",0);
         String old=p.getString("events","");

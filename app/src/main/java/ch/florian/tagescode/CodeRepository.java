@@ -72,12 +72,14 @@ final class CodeRepository {
             String failure = "Datei konnte nicht gelesen werden";
             String phase = "Datei öffnen";
             long started=System.currentTimeMillis();
+            boolean previousCheckFailed = lastCheckFailed(context);
             DiagnosticLog.record(context,"Prüfung gestartet");
             context.getSharedPreferences("code_import_status", 0).edit().putLong("last_attempt", System.currentTimeMillis()).apply();
             try {
                 Map<String, String> incoming;
-                try (InputStream input = CloudCodeFileAccess.openCodeFile(context)) {
-                    if (input == null) throw new IOException("No source file selected");
+                CloudCodeFileAccess.OpenedCodeFile file = CloudCodeFileAccess.openCodeFile(context);
+                if (file == null) throw new IOException("No source file selected");
+                try (InputStream input = file.stream()) {
                     phase="Datei lesen und Codes auswerten";
                     incoming = CodeFileParser.read(input);
                 }
@@ -90,7 +92,9 @@ final class CodeRepository {
                 context.getSharedPreferences("code_import_status", Context.MODE_PRIVATE)
                         .edit().putLong("last_success", System.currentTimeMillis())
                         .putBoolean("last_failed", false).putString("last_error", "").putInt("last_added", added).apply();
-                DiagnosticLog.record(context,"Prüfung erfolgreich; neue Codes: "+added+"; Dauer: "+(System.currentTimeMillis()-started)+" ms");
+                DiagnosticLog.record(context, "Prüfung erfolgreich | Öffnen bei Versuch " + file.attempts()
+                        + " | Neue Codes: " + added + " | Dauer: " + (System.currentTimeMillis() - started) + " ms");
+                if (file.attempts() > 1 || previousCheckFailed) DiagnosticExport.saveAfterFileIssue(context);
                 return added;
             } catch (IOException | RuntimeException exception) {
                 if (Thread.currentThread().isInterrupted()) {
@@ -107,6 +111,7 @@ final class CodeRepository {
                         .putString("diagnostic_permission", permission)
                         .putLong("diagnostic_duration", duration).apply();
                 DiagnosticLog.record(context, detail + " | " + permission + " | Dauer: " + duration + " ms");
+                DiagnosticExport.saveAfterFileIssue(context);
                 return -1;
             }
         }
