@@ -89,7 +89,7 @@ final class BottomControls {
         export.setOnClickListener(v->{
             android.content.Intent intent=new android.content.Intent(android.content.Intent.ACTION_CREATE_DOCUMENT)
                 .addCategory(android.content.Intent.CATEGORY_OPENABLE).setType("text/plain")
-                .putExtra(android.content.Intent.EXTRA_TITLE,"Tagescode-Fehlerprotokoll-"+java.time.LocalDate.now()+".txt");
+                .putExtra(android.content.Intent.EXTRA_TITLE,"Tagescode-Fehlerprotokoll-"+java.time.LocalDateTime.now().format(java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd_HH-mm-ss", java.util.Locale.ROOT))+".txt");
             activity.startActivityForResult(intent,DiagnosticLog.EXPORT_REQUEST);
         });
         ScrollView scroll=new ScrollView(activity);scroll.addView(p);showDialog("Informationen",scroll);}

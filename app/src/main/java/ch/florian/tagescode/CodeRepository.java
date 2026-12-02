@@ -70,7 +70,7 @@ final class CodeRepository {
         CloudCodeFileAccess.cacheDisplayName(context);
         synchronized (IMPORT_LOCK) {
             String failure = "Datei konnte nicht gelesen werden";
-            String phase = "Datei öffnen / Anbieter aktualisieren";
+            String phase = "Datei öffnen";
             long started=System.currentTimeMillis();
             DiagnosticLog.record(context,"Prüfung gestartet");
             context.getSharedPreferences("code_import_status", 0).edit().putLong("last_attempt", System.currentTimeMillis()).apply();
@@ -93,13 +93,20 @@ final class CodeRepository {
                 DiagnosticLog.record(context,"Prüfung erfolgreich; neue Codes: "+added+"; Dauer: "+(System.currentTimeMillis()-started)+" ms");
                 return added;
             } catch (IOException | RuntimeException exception) {
+                if (Thread.currentThread().isInterrupted()) {
+                    DiagnosticLog.record(context, "Prüfung abgebrochen");
+                    return -1;
+                }
+                String detail = ImportDiagnostics.describe(phase, exception);
+                String permission = CloudCodeFileAccess.permissionDiagnostic(context);
+                long duration = System.currentTimeMillis() - started;
                 context.getSharedPreferences("code_import_status", Context.MODE_PRIVATE)
                         .edit().putBoolean("last_failed", true).putString("last_error", failure)
                         .putLong("diagnostic_time",System.currentTimeMillis())
-                        .putString("diagnostic_detail",ImportDiagnostics.describe(phase,exception))
-                        .putString("diagnostic_permission",CloudCodeFileAccess.permissionDiagnostic(context))
-                        .putLong("diagnostic_duration",System.currentTimeMillis()-started).apply();
-                DiagnosticLog.record(context,ImportDiagnostics.describe(phase,exception)+"; "+CloudCodeFileAccess.permissionDiagnostic(context)+"; Dauer: "+(System.currentTimeMillis()-started)+" ms");
+                        .putString("diagnostic_detail", detail)
+                        .putString("diagnostic_permission", permission)
+                        .putLong("diagnostic_duration", duration).apply();
+                DiagnosticLog.record(context, detail + " | " + permission + " | Dauer: " + duration + " ms");
                 return -1;
             }
         }

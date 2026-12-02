@@ -1,15 +1,19 @@
 package ch.florian.tagescode;
 
+import android.content.ContentResolver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.net.Uri;
+import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.InterruptedIOException;
 
 final class CloudCodeFileAccess {
     static final int REQUEST_CLOUD_CODE_FILE = 2002;
     private static final String KEY_URI = "cloud_code_file_uri";
+    private static final long[] OPEN_RETRY_DELAYS_MILLIS = {1_000L, 3_000L};
 
     private CloudCodeFileAccess() { }
 
@@ -83,15 +87,58 @@ final class CloudCodeFileAccess {
     static InputStream openCodeFile(Context context) throws IOException {
         String value = preferences(context).getString(KEY_URI, null);
         if (value == null) return null;
-        try {
-            // Best effort: providers are allowed not to support refresh.
-            try { context.getContentResolver().refresh(Uri.parse(value), null, null); }
-            catch (RuntimeException ignored) { }
-            InputStream input = context.getContentResolver().openInputStream(Uri.parse(value));
-            if (input == null) throw new IOException("Dateianbieter nicht verfügbar");
-            return input;
-        } catch (SecurityException | IllegalArgumentException exception) {
-            throw new IOException("Dateizugriff nicht verfügbar", exception);
+
+        ContentResolver resolver = context.getContentResolver();
+        Uri uri = Uri.parse(value);
+        refreshProvider(context, resolver, uri);
+
+        for (int attempt = 0; ; attempt++) {
+            checkInterrupted();
+            IOException unavailable;
+            try {
+                InputStream input = resolver.openInputStream(uri);
+                if (input != null) return input;
+                unavailable = new ProviderStreamUnavailableException();
+            } catch (FileNotFoundException exception) {
+                unavailable = exception;
+            }
+
+            if (attempt == OPEN_RETRY_DELAYS_MILLIS.length) throw unavailable;
+            long delay = OPEN_RETRY_DELAYS_MILLIS[attempt];
+            DiagnosticLog.record(context, ImportDiagnostics.describe("Datei öffnen", unavailable)
+                    + " | Versuch " + (attempt + 1) + " von " + (OPEN_RETRY_DELAYS_MILLIS.length + 1)
+                    + " | Nächster Versuch in " + delay / 1000 + " s");
+            try {
+                Thread.sleep(delay);
+            } catch (InterruptedException exception) {
+                Thread.currentThread().interrupt();
+                throw new InterruptedIOException("Dateiprüfung abgebrochen");
+            }
+            if (!value.equals(preferences(context).getString(KEY_URI, null))) {
+                throw new IOException("Dateiauswahl geändert");
+            }
         }
     }
+
+    private static void refreshProvider(Context context, ContentResolver resolver, Uri uri)
+            throws InterruptedIOException {
+        checkInterrupted();
+        try {
+            boolean refreshed = resolver.refresh(uri, null, null);
+            DiagnosticLog.record(context, refreshed
+                    ? "Anbieter aktualisieren: Anbieter meldet erfolgreiche Aktualisierung"
+                    : "Anbieter aktualisieren: Anbieter bestätigt keine Aktualisierung");
+        } catch (RuntimeException exception) {
+            // A provider can reject refresh and still allow reading the file.
+            DiagnosticLog.record(context, ImportDiagnostics.describe("Anbieter aktualisieren", exception));
+        }
+    }
+
+    private static void checkInterrupted() throws InterruptedIOException {
+        if (Thread.currentThread().isInterrupted()) {
+            throw new InterruptedIOException("Dateiprüfung abgebrochen");
+        }
+    }
+
+    static final class ProviderStreamUnavailableException extends IOException { }
 }

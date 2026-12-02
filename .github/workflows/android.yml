@@ -39,23 +39,46 @@ jobs:
         with:
           gradle-version: "8.7"
 
-      - name: APK erstellen
-        run: gradle :app:testDebugUnitTest :app:assembleDebug --stacktrace
+      - name: Release-APK erstellen und Tests ausführen
+        run: gradle :app:testDebugUnitTest :app:assembleRelease --stacktrace
 
-      - name: APK mit Versionsnummer benennen
-        shell: python
+      - name: APK mit festem Schlüssel signieren und prüfen
+        env:
+          TAGESCODE_KEYSTORE_BASE64: ${{ secrets.TAGESCODE_KEYSTORE_BASE64 }}
+          TAGESCODE_SIGNING_PASSWORD: ${{ secrets.TAGESCODE_SIGNING_PASSWORD }}
+        shell: bash
         run: |
-          import json
-          from pathlib import Path
-          folder = Path("app/build/outputs/apk/debug")
-          metadata = json.loads((folder / "output-metadata.json").read_text())
-          apk = metadata["elements"][0]
-          (folder / apk["outputFile"]).rename(folder / f"Tagescode_V{apk['versionName']}.apk")
+          set -euo pipefail
+          : "${TAGESCODE_KEYSTORE_BASE64:?Der feste Signierschlüssel fehlt.}"
+          : "${TAGESCODE_SIGNING_PASSWORD:?Das Passwort des Signierschlüssels fehlt.}"
+          umask 077
+          signing_dir="$(mktemp -d "$RUNNER_TEMP/tagescode-signing.XXXXXX")"
+          trap 'rm -f -- "$signing_dir/release.p12" "$signing_dir/aligned.apk" && rmdir -- "$signing_dir"' EXIT
+          printf '%s' "$TAGESCODE_KEYSTORE_BASE64" | base64 --decode > "$signing_dir/release.p12"
+          unset TAGESCODE_KEYSTORE_BASE64
+
+          output_dir=app/build/outputs/apk/release
+          version="$(python -c 'import json,sys; print(json.load(open(sys.argv[1]))["elements"][0]["versionName"])' "$output_dir/output-metadata.json")"
+          signed_apk="$output_dir/Tagescode_V$version.apk"
+          build_tools="$ANDROID_HOME/build-tools/35.0.0"
+          "$build_tools/zipalign" -P 16 -f 4 "$output_dir/app-release-unsigned.apk" "$signing_dir/aligned.apk"
+          "$build_tools/apksigner" sign --ks "$signing_dir/release.p12" --ks-type PKCS12 \
+            --ks-key-alias tagescode --ks-pass env:TAGESCODE_SIGNING_PASSWORD \
+            --out "$signed_apk" "$signing_dir/aligned.apk"
+          unset TAGESCODE_SIGNING_PASSWORD
+
+          expected="$(tr -d '[:space:]' < .github/tagescode-release-cert.sha256)"
+          certificate="$("$build_tools/apksigner" verify --print-certs "$signed_apk")"
+          actual="$(printf '%s\n' "$certificate" | awk '/^Signer #[0-9]+ certificate SHA-256 digest:/ {print $NF}')"
+          if [[ ! "$expected" =~ ^[0-9a-f]{64}$ || "$actual" != "$expected" ]]; then
+            echo 'Das APK-Zertifikat entspricht nicht dem festgelegten Signierschlüssel.' >&2
+            exit 1
+          fi
 
       - name: APK zum Herunterladen bereitstellen
         uses: actions/upload-artifact@v4
         with:
           name: Tagescode-APK
-          path: app/build/outputs/apk/debug/Tagescode_V*.apk
+          path: app/build/outputs/apk/release/Tagescode_V*.apk
           if-no-files-found: error
           retention-days: 30

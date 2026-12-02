@@ -38,6 +38,8 @@ In der App werden zusätzlich folgende Tagescodes angezeigt:
 
 Die GitHub Action verwendet eine online installierte Gradle-Version. Ein lokaler Gradle Wrapper ist deshalb für den Online-Build nicht erforderlich.
 
+Verteilte APKs werden als Release gebaut und mit dem festen Tagescode-Schlüssel signiert. Der Workflow verwendet die GitHub-Actions-Secrets `TAGESCODE_KEYSTORE_BASE64` und `TAGESCODE_SIGNING_PASSWORD` und vergleicht das Zertifikat vor der Bereitstellung mit `.github/tagescode-release-cert.sha256`. Für Updates müssen der Signierschlüssel und die Anwendungs-ID gleich bleiben. Eine ältere APK mit abweichender Signatur muss beim Wechsel einmalig neu installiert werden.
+
 ## Eine zentrale Tagescodes.txt
 
 Beim ersten Start die von Power Automate befüllte `Tagescodes.txt` im Android-Dateiauswahldialog auswählen. Dazu muss OneDrive als Dateianbieter verfügbar und angemeldet sein. Die App speichert die Leseberechtigung dauerhaft.
